@@ -282,6 +282,20 @@ def test_employee_create_requires_a_user() -> None:
 def test_employee_update_payload() -> None:
     assert EmployeeUpdate(birth_date=date(1950, 1, 1)).to_payload() == {"birthDate": -631155600000}
     assert EmployeeUpdate(birth_date=None).to_payload() == {"birthDate": None}
+    assert EmployeeUpdate(entry_date=date(2020, 4, 1)).to_payload() == {"entryDate": 1585692000000}
+
+
+def test_employee_update_with_work_schedule_profiles() -> None:
+    kept = WorkScheduleProfileAssignment(
+        work_schedule_profile_id="5300", start_date=date(2020, 4, 1), end_date=date(2020, 6, 30), id="11"
+    )
+    new = WorkScheduleProfileAssignment(work_schedule_profile_id="5301", start_date=date(2020, 7, 1))
+    assert EmployeeUpdate(work_schedule_profile_assignments=[kept, new]).to_payload() == {
+        "workScheduleProfileAssignments": [
+            {"workScheduleProfileId": "5300", "startDate": 1585692000000, "endDate": 1593468000000, "id": "11"},
+            {"workScheduleProfileId": "5301", "startDate": 1593554400000},
+        ]
+    }
 
 
 def test_birth_date_rejects_booleans() -> None:

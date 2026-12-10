@@ -60,3 +60,9 @@ class EmployeeUpdate(WeclappUpdateModel):
     """Changes of an employee. Only the fields set explicitly are sent."""
 
     birth_date: WeclappDate | None = None
+    entry_date: WeclappDate | None = None
+    work_schedule_profile_assignments: list[WorkScheduleProfileAssignment] | None = None
+    """
+    replaces the whole list in weclapp: send every assignment to keep, with its ``id``; an assignment without ``id`` is
+    added, and one that isn't sent is deleted
+    """
