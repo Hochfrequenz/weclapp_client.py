@@ -3,6 +3,8 @@ Conversion between the weclapp representation of dates (milliseconds since the U
 
 Date-only fields are written as midnight German time (Europe/Berlin), the way the weclapp user interface stores them.
 weclapp requires this for some fields, e.g. the start date of a work schedule profile, and accepts it for all others.
+The end date of a work schedule profile is the exception: weclapp requires the end of that day (23:59:59.999 German
+time), see :data:`WeclappEndDate`.
 
 The arithmetic uses ``timedelta`` instead of ``datetime.fromtimestamp``: birth dates before 1970 have negative
 timestamps, which ``fromtimestamp`` cannot handle on Windows.
@@ -49,6 +51,27 @@ def date_to_ms(value: date) -> int:
     return datetime_to_ms(datetime(value.year, value.month, value.day, tzinfo=_DATE_TIMEZONE))
 
 
+def end_date_to_ms(value: date) -> int:
+    """
+    Converts the end date of a period, e.g. of a work schedule profile, to the timestamp of the end of that day in
+    German time (23:59:59.999), as weclapp requires it.
+    """
+    return date_to_ms(value + timedelta(days=1)) - 1
+
+
+def ms_to_end_date(milliseconds: int) -> date:
+    """
+    Converts the timestamp of an end date to a ``date``: the last millisecond of a day is that day, whether weclapp
+    stored the end of the day in German time or in UTC. :func:`ms_to_date` would round it to the next day.
+    """
+    return ms_to_date(milliseconds + 1) - timedelta(days=1)
+
+
+def is_end_of_day(milliseconds: int) -> bool:
+    """Whether a timestamp is the end of a day German time, as weclapp requires it for the end of a work schedule."""
+    return is_start_of_day(milliseconds + 1)
+
+
 def date_timestamps(value: date) -> tuple[int, int]:
     """
     The timestamps weclapp may hold for a date: midnight German time (the user interface and this client) and the later
@@ -68,6 +91,12 @@ def _parse_date(value: object) -> object:
     return value
 
 
+def _parse_end_date(value: object) -> object:
+    if isinstance(value, int) and not isinstance(value, bool):
+        return ms_to_end_date(value)
+    return value
+
+
 def _parse_datetime(value: object) -> object:
     if isinstance(value, int) and not isinstance(value, bool):
         return ms_to_datetime(value)
@@ -80,6 +109,16 @@ WeclappDate = Annotated[
     PlainSerializer(date_to_ms, return_type=int, when_used="json"),
 ]
 """a date-only field; weclapp sends and expects milliseconds since the epoch"""
+
+WeclappEndDate = Annotated[
+    date,
+    BeforeValidator(_parse_end_date),
+    PlainSerializer(end_date_to_ms, return_type=int, when_used="json"),
+]
+"""
+the end date of a period, e.g. of a work schedule profile; weclapp sends and expects the end of that day
+(23:59:59.999 German time) in milliseconds since the epoch, and rejects midnight
+"""
 
 WeclappDateTime = Annotated[
     datetime,

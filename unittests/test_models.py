@@ -292,10 +292,18 @@ def test_employee_update_with_work_schedule_profiles() -> None:
     new = WorkScheduleProfileAssignment(work_schedule_profile_id="5301", start_date=date(2020, 7, 1))
     assert EmployeeUpdate(work_schedule_profile_assignments=[kept, new]).to_payload() == {
         "workScheduleProfileAssignments": [
-            {"workScheduleProfileId": "5300", "startDate": 1585692000000, "endDate": 1593468000000, "id": "11"},
+            # weclapp requires the end date as the end of the day, German time
+            {"workScheduleProfileId": "5300", "startDate": 1585692000000, "endDate": 1593554399999, "id": "11"},
             {"workScheduleProfileId": "5301", "startDate": 1593554400000},
         ]
     }
+
+
+def test_work_schedule_profile_end_date_is_read_as_its_day() -> None:
+    assignment = WorkScheduleProfileAssignment.model_validate(
+        {"workScheduleProfileId": "5300", "startDate": 1585692000000, "endDate": 1593554399999, "id": "11"}
+    )
+    assert (assignment.start_date, assignment.end_date) == (date(2020, 4, 1), date(2020, 6, 30))
 
 
 def test_birth_date_rejects_booleans() -> None:

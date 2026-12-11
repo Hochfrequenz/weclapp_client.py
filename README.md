@@ -110,7 +110,8 @@ with WeclappClient(WeclappConfig.from_env()) as client:
   entity changed in the meantime, `OptimisticLockError` is raised: read it again and re-apply the changes.
 - **Custom attributes:** an update only sends the attributes passed in; weclapp keeps the values of all others.
 - **Work schedule profiles:** `EmployeeUpdate.work_schedule_profile_assignments` replaces the whole list. To keep an
-  assignment, send it with its `id`; an assignment without `id` is added, one that isn't sent is deleted.
+  assignment, send it with its `id`; an assignment without `id` is added, one that isn't sent is deleted. The end date
+  is written as the end of that day (23:59:59.999 German time), which weclapp requires, and read back as that day.
 - **Filters are checked before a request is sent.** weclapp silently ignores filters on unknown properties, which
   would turn a lookup into a query for all entities; the client raises `InvalidQueryError` instead.
 - **No personal data in logs:** the logger `weclapp_client` only logs method, path and status. The API token never

@@ -509,6 +509,20 @@ def test_start_date_must_be_midnight_german_time(fake: FakeWeclapp) -> None:
     assert "start of the day" in response.text
 
 
+def test_end_date_must_be_the_end_of_the_day_german_time(fake: FakeWeclapp) -> None:
+    profile = fake.add_work_schedule_profile(name="Vollzeit 40h")
+    start = 1_585_692_000_000  # 2020-04-01, midnight German time
+    midnight = 1_593_468_000_000  # 2020-06-30, midnight German time
+    assignment = {"workScheduleProfileId": profile.id, "startDate": start, "endDate": midnight}
+    body = {"userId": fake.add_user(email="a@example.com").id, "workScheduleProfileAssignments": [assignment]}
+
+    response = _raw(fake, "POST", "employee", json=body)
+
+    assert response.status_code == 400
+    assert "workScheduleProfileAssignments[0].endDate" in response.text
+    assert "end of the day" in response.text
+
+
 def test_unknown_resource(fake: FakeWeclapp) -> None:
     assert _raw(fake, "GET", "party").status_code == 404
 
