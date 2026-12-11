@@ -21,6 +21,7 @@ from weclapp_client import (
 from weclapp_client.models import (
     CustomAttribute,
     CustomAttributeType,
+    Employee,
     EmployeeCreate,
     EmployeeUpdate,
     IdReference,
@@ -366,6 +367,47 @@ def test_update_can_clear_a_value(fake: FakeWeclapp, client: WeclappClient) -> N
     user = fake.add_user(email="erika@example.com")
     employee = fake.add_employee(user_id=user.id, birth_date=date(1985, 4, 12))
     assert client.employees.update(employee, EmployeeUpdate(birth_date=None)).birth_date is None
+
+
+def _employee_with_profile(
+    fake: FakeWeclapp, client: WeclappClient
+) -> tuple[Employee, WorkScheduleProfileAssignment, str]:
+    """an employee with one work schedule profile since 2020-04-01, the profile, and the id of a second profile"""
+    full_time = fake.add_work_schedule_profile(name="Vollzeit 40h", weekly_work_duration_in_minutes=2400)
+    part_time = fake.add_work_schedule_profile(name="Teilzeit 30h", weekly_work_duration_in_minutes=1800)
+    assignment = WorkScheduleProfileAssignment(work_schedule_profile_id=full_time.id, start_date=date(2020, 4, 1))
+    employee = client.employees.create(
+        EmployeeCreate(user_id=fake.add_user(email="a@example.com").id, work_schedule_profile_assignments=[assignment])
+    )
+    (current,) = employee.work_schedule_profile_assignments
+    return employee, current, part_time.id
+
+
+def test_update_replaces_the_work_schedule_profile_assignments(fake: FakeWeclapp, client: WeclappClient) -> None:
+    employee, current, part_time_id = _employee_with_profile(fake, client)
+    ended = current.model_copy(update={"end_date": date(2020, 6, 30)})
+    new = WorkScheduleProfileAssignment(work_schedule_profile_id=part_time_id, start_date=date(2020, 7, 1))
+    changes = EmployeeUpdate(entry_date=date(2020, 4, 1), work_schedule_profile_assignments=[ended, new])
+
+    updated = client.employees.update(employee, changes)
+
+    kept, added = updated.work_schedule_profile_assignments
+    assert (kept.id, kept.start_date, kept.end_date) == (current.id, date(2020, 4, 1), date(2020, 6, 30))
+    assert (added.work_schedule_profile_id, added.start_date, added.end_date) == (part_time_id, date(2020, 7, 1), None)
+    assert added.id not in {None, current.id}
+    assert updated.entry_date == date(2020, 4, 1)
+
+
+def test_update_drops_assignments_not_sent(fake: FakeWeclapp, client: WeclappClient) -> None:
+    # like weclapp: the list is replaced, so an assignment that isn't sent is deleted
+    employee, current, part_time_id = _employee_with_profile(fake, client)
+    new = WorkScheduleProfileAssignment(work_schedule_profile_id=part_time_id, start_date=date(2020, 7, 1))
+
+    updated = client.employees.update(employee, EmployeeUpdate(work_schedule_profile_assignments=[new]))
+
+    (only,) = updated.work_schedule_profile_assignments
+    assert (only.work_schedule_profile_id, only.start_date) == (part_time_id, date(2020, 7, 1))
+    assert only.id != current.id
 
 
 def test_complete_update_clears_properties_not_sent(fake: FakeWeclapp) -> None:
