@@ -5,7 +5,9 @@
 
 version: 2
 updates:
-  - package-ecosystem: "pip" # See documentation for possible values
+  # uv, not pip: only uv updates uv.lock together with pyproject.toml; with pip the lock drifted from the pins, and the
+  # publish workflow builds with uv sync --locked
+  - package-ecosystem: "uv"
     directory: "/" # Location of package manifests
     schedule:
       interval: "weekly"
