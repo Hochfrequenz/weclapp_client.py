@@ -2,7 +2,16 @@ from datetime import UTC, date, datetime, timedelta, timezone
 
 import pytest
 
-from weclapp_client._converters import date_to_ms, datetime_to_ms, is_start_of_day, ms_to_date, ms_to_datetime
+from weclapp_client._converters import (
+    date_to_ms,
+    datetime_to_ms,
+    end_date_to_ms,
+    is_end_of_day,
+    is_start_of_day,
+    ms_to_date,
+    ms_to_datetime,
+    ms_to_end_date,
+)
 
 ONE_DAY_MS = 86_400_000
 ONE_HOUR_MS = 3_600_000
@@ -67,3 +76,38 @@ def test_leap_day_round_trip() -> None:
 )
 def test_reading_a_date_rounds_to_the_nearest_midnight(milliseconds: int, description: str) -> None:
     assert ms_to_date(milliseconds) == date(1985, 4, 12), description
+
+
+END_OF_JUNE_30_2020_MS = 1_593_554_399_999  # 2020-06-30T23:59:59.999 German summer time, i.e. 21:59:59.999 UTC
+
+
+def test_end_date_is_written_as_the_end_of_the_day_german_time() -> None:
+    assert end_date_to_ms(date(1970, 1, 1)) == ONE_DAY_MS - ONE_HOUR_MS - 1  # standard time
+    assert end_date_to_ms(date(2020, 6, 30)) == END_OF_JUNE_30_2020_MS  # summer time
+
+
+@pytest.mark.parametrize(
+    "value",
+    # around the switches to and from summer time, when a day has 23 or 25 hours
+    [date(1950, 1, 1), date(2020, 6, 30), date(2026, 3, 28), date(2026, 3, 29), date(2026, 10, 24), date(2026, 10, 25)],
+)
+def test_written_end_dates_are_the_end_of_the_day_for_weclapp(value: date) -> None:
+    assert is_end_of_day(end_date_to_ms(value))
+    assert ms_to_end_date(end_date_to_ms(value)) == value
+
+
+def test_midnight_is_not_the_end_of_the_day_for_weclapp() -> None:
+    assert not is_end_of_day(date_to_ms(date(2020, 7, 1)))
+    assert not is_end_of_day(END_OF_JUNE_30_2020_MS + 2 * ONE_HOUR_MS)  # end of the day UTC
+
+
+@pytest.mark.parametrize(
+    ("milliseconds", "description"),
+    [
+        (END_OF_JUNE_30_2020_MS, "end of the day Europe/Berlin, summer time"),
+        (END_OF_JUNE_30_2020_MS + 2 * ONE_HOUR_MS, "end of the day UTC"),
+    ],
+)
+def test_reading_an_end_date_keeps_its_day(milliseconds: int, description: str) -> None:
+    # the nearest midnight is the next day, so an end date isn't read like other dates
+    assert ms_to_end_date(milliseconds) == date(2020, 6, 30), description

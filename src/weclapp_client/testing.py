@@ -44,7 +44,7 @@ import httpx
 from pydantic import SecretStr
 from pydantic.alias_generators import to_camel
 
-from weclapp_client._converters import date_to_ms, datetime_to_ms, is_start_of_day
+from weclapp_client._converters import date_to_ms, datetime_to_ms, is_end_of_day, is_start_of_day
 from weclapp_client.client import WeclappClient
 from weclapp_client.config import WeclappConfig
 from weclapp_client.models import (
@@ -768,6 +768,10 @@ class FakeWeclapp:
                 elif not is_start_of_day(start_date):
                     message = "startDate must be a date truncated to the start of the day"
                     issues.append(_issue(f"{location}.startDate", "consistency", message))
+                end_date = assignment.get("endDate")
+                if end_date is not None and (not isinstance(end_date, int) or not is_end_of_day(end_date)):
+                    message = "endDate must be a date truncated to the end of the day"
+                    issues.append(_issue(f"{location}.endDate", "consistency", message))
                 if assignment.get("workScheduleProfileId") not in self._store["workScheduleProfile"]:
                     issues.append(
                         _issue(f"{location}.workScheduleProfileId", "reference", "referenced entity not found")

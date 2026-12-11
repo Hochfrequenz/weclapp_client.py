@@ -6,7 +6,7 @@ from enum import StrEnum
 
 from pydantic import Field
 
-from weclapp_client._converters import WeclappDate
+from weclapp_client._converters import WeclappDate, WeclappEndDate
 from weclapp_client.models.base import WeclappCreateModel, WeclappEntity, WeclappModel, WeclappUpdateModel
 
 
@@ -27,7 +27,8 @@ class WorkScheduleProfileAssignment(WeclappModel):
 
     work_schedule_profile_id: str
     start_date: WeclappDate
-    end_date: WeclappDate | None = None
+    end_date: WeclappEndDate | None = None
+    """the last day of the assignment; weclapp stores the end of that day"""
     id: str | None = None
     """assigned by weclapp; leave it empty when creating"""
 
